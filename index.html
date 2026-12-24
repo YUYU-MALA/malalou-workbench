@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b3261e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="麻辣楼工作台">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>麻辣楼工作台</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f6f1ec; overflow: hidden; }
+  body { font: 18px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #2b211c; }
+  iframe { border: 0; display: block; width: 100%; height: 100vh; height: 100dvh; }
+  button { font: inherit; cursor: pointer; }
+  #off {
+    display: none; position: fixed; inset: 0; background: #f6f1ec; z-index: 5; text-align: center; padding: 30vh 24px 0; font-size: 20px;
+  }
+  .btn { font-size: 19px; padding: 12px 24px; border: 0; border-radius: 12px; background: #b3261e; color: #fff; margin-top: 14px; }
+  .btn.plain { background: #fff; color: #2b211c; border: 1px solid #d8ccc4; }
+  #slow { display: none; position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 4; background: #2b211c; color: #fff;
+    border-radius: 14px; padding: 12px 14px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  #slow .btn { margin: 8px 4px 0; padding: 10px 16px; font-size: 17px; }
+  /* 离线查看 */
+  #ov { display: none; position: fixed; inset: 0; z-index: 6; background: #f6f1ec; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #ov header { position: sticky; top: 0; background: #b3261e; color: #fff; padding: 12px 16px calc(12px) ; padding-top: max(12px, env(safe-area-inset-top)); z-index: 1; }
+  #ov header h1 { font-size: 20px; margin: 0; }
+  #ov header div { font-size: 14px; opacity: .9; }
+  .wrap { padding: 12px 12px 40px; max-width: 640px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 16px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .card h2 { font-size: 20px; margin: 0 0 6px; }
+  .muted { color: #7a6a60; font-size: 14px; }
+  .note { white-space: pre-wrap; word-break: break-word; font-size: 18px; line-height: 1.5; }
+  .shop-head { font-weight: 700; margin: 14px 0 4px; font-size: 17px; }
+  .badge { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 11px; background: #e6dcd5; font-size: 14px; text-align: center; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f0e8e2; }
+  .box { flex: 0 0 34px; height: 34px; border: 3px solid #b3261e; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 22px; font-weight: 700; }
+  .row.done .box { background: #2e7d32; border-color: #2e7d32; }
+  .row.done .txt { color: #9b8b81; text-decoration: line-through; }
+  .row.moved .box { background: #9b8b81; border-color: #9b8b81; }
+  .txt { flex: 1; font-size: 19px; }
+  .sub { display: block; font-size: 14px; color: #7a6a60; text-decoration: none; }
+  .wait { color: #b26a00; font-size: 13px; }
+  .tag { background: #fff3cd; color: #8a5a00; border-radius: 8px; padding: 0 6px; font-size: 14px; }
+  #dlg { display: none; position: fixed; inset: 0; z-index: 9; background: rgba(0,0,0,.45); align-items: center; justify-content: center; padding: 20px; }
+  #dlg .card { width: 100%; max-width: 380px; text-align: center; }
+  #dlg input { width: 100%; box-sizing: border-box; font-size: 24px; text-align: center; padding: 10px; border: 1px solid #d8ccc4; border-radius: 10px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<!-- 工作台本身在 Google Apps Script；这里只是把它全屏打开的“外壳” -->
+<iframe id="app" title="麻辣楼工作台" allow="camera; microphone; autoplay; clipboard-write"
+  src="https://script.google.com/macros/s/AKfycbxxeaHHv_-BtGN6JB-46bNdwpTzE5F6-gE463e6MZTW7LZ8DvCJxmeJJgKKq2ygy0M0/exec"></iframe>
+<div id="off">📶 没有网络<br>工作台要有网络才能用<br><button class="btn" onclick="location.reload()">再试一次</button></div>
+<div id="slow">网络好像很慢……<br>
+  <button class="btn" onclick="showOffline()">先看离线采购清单 / 笔记</button>
+  <button class="btn plain" onclick="document.getElementById('slow').style.display='none'">继续等</button></div>
+<div id="ov"></div>
+<div id="dlg"><div class="card"><div id="dlgMsg"></div><input id="dlgNum" inputmode="decimal">
+  <div><button class="btn plain" id="dlgNo">取消</button> <button class="btn" id="dlgYes">买好了</button></div></div></div>
+<script>
+  // ---------- 老板手机离线：采购清单 + 老板笔记 ----------
+  // 工作台（有网络时）把最新的采购清单和笔记交给这里，存在手机里。
+  // 没网络时这里自己显示；打的钩先记在手机，有网络时交回工作台送出。
+  var PACK_KEY = 'mlt_off_pack', QUEUE_KEY = 'mlt_off_queue';
+  var appWin = null, alive = false, ovOpen = false, doneOpen = {};
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function load(k, d) { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } }
+  function save(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function pack() { return load(PACK_KEY, null); }
+  function queue() { return load(QUEUE_KEY, []); }
+
+  function fromApp(ev) {
+    return /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(ev.origin) || ev.origin === 'https://script.google.com';
+  }
+
+  window.addEventListener('message', function (ev) {
+    if (!fromApp(ev) || !ev.data || typeof ev.data !== 'object') return;
+    var d = ev.data, p = pack();
+    if (d.type === 'mlt-alive') { alive = true; $('slow').style.display = 'none'; return; }
+    if (d.type === 'mlt-clear') { save(PACK_KEY, null); save(QUEUE_KEY, null); return; }
+    if (d.type === 'mlt-ready') {
+      alive = true; appWin = ev.source;
+      ev.source.postMessage({ type: 'mlt-queue', items: queue() }, ev.origin);
+      return;
+    }
+    if (d.type === 'mlt-synced') {
+      var keys = d.keys || [];
+      save(QUEUE_KEY, queue().filter(function (q) { return keys.indexOf(q.key) < 0; }));
+    } else if (d.type === 'mlt-pack' && d.pack) {
+      save(PACK_KEY, d.pack);
+    } else if (d.type === 'mlt-buy' && d.buy) {
+      p = p || {}; p.buy = d.buy; p.at = nowText(); save(PACK_KEY, p);
+    } else if (d.type === 'mlt-note' && d.note) {
+      p = p || {}; p.note = d.note; save(PACK_KEY, p);
+    } else if (d.type === 'mlt-tick') {
+      addTick(d.id, d.status, d.bought);
+    } else return;
+    if (ovOpen) drawOffline();
+  });
+
+  function nowText() {
+    var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+  }
+
+  /** 打钩记在手机里（同一样打几次，只留最后一次） */
+  function addTick(id, status, bought) {
+    var item = findItem(id);
+    var q = queue().filter(function (x) { return x.id !== id; });
+    q.push({ key: id + '@' + Date.now(), id: id, status: status, bought: bought, name: item ? item.name : '' });
+    save(QUEUE_KEY, q);
+  }
+
+  function findItem(id) {
+    var p = pack(), found = null;
+    if (p && p.buy) p.buy.lists.forEach(function (l) { l.items.forEach(function (i) { if (i.id === id) found = i; }); });
+    return found;
+  }
+
+  /** 显示的状态 = 存着的清单 + 还没送出的打钩 */
+  function statusOf(i) {
+    var q = queue().filter(function (x) { return x.id === i.id; })[0];
+    return q ? q.status : i.status;
+  }
+
+  function info(i) {
+    if (i.cat === '新鲜蔬菜') return i.left ? '剩 ' + esc(i.left) : '';
+    return i.std ? '标准量 ' + esc(i.std) : '';
+  }
+
+  function groups(buy, items) {
+    var order = (buy.shops || []).concat(['', buy.warehouse]), by = {};
+    items.forEach(function (i) { var s = i.shop || ''; if (order.indexOf(s) < 0) s = ''; (by[s] = by[s] || []).push(i); });
+    return order.filter(function (s) { return by[s]; }).map(function (s) { return { shop: s, items: by[s] }; });
+  }
+
+  function otherFresh(l) {
+    if (!l.otherFresh || !l.otherFresh.length) return '';
+    return '<div class="muted" style="padding:6px 2px 4px">🥬 其他蔬菜剩：' +
+      l.otherFresh.map(function (x) { return esc(x.name) + ' ' + esc(x.left) + esc(x.unit); }).join(' · ') + '</div>';
+  }
+
+  function dateLabel(d) { var p = String(d).split('-'); return Number(p[1]) + '月' + Number(p[2]) + '日'; }
+
+  function showOffline() { ovOpen = true; $('slow').style.display = 'none'; $('off').style.display = 'none'; drawOffline(); $('ov').style.display = 'block'; }
+
+  function drawOffline() {
+    var p = pack(), q = queue(), html = '';
+    var waiting = {}; q.forEach(function (x) { waiting[x.id] = true; });
+    html += '<header><h1>📶 离线查看（没网络）</h1><div>' + (p && p.at ? '资料是 ' + esc(String(p.at).slice(5, 16)) + ' 的' : '') +
+      (q.length ? ' · ' + q.length + ' 个打钩等网络送出' : '') + '</div></header><div class="wrap">';
+    html += '<button class="btn" style="width:100%;margin:0 0 14px" onclick="location.reload()">🔄 有网络了？按这里回到工作台</button>';
+    if (!p) {
+      html += '<div class="card">手机里还没有存资料。<br>有网络时用老板账号打开一次工作台，就会自动存下采购清单和笔记。</div>';
+    } else {
+      var n = p.note || {};
+      html += '<div class="card" style="border:3px solid #b3261e"><h2>📝 老板笔记</h2>' +
+        '<div class="note">' + (n.text ? esc(n.text) : '<span class="muted">（空的）</span>') + '</div>' +
+        '<div class="muted" style="margin-top:6px">没网络时只能看，有网络才能改。</div></div>';
+      var buy = p.buy || { lists: [] };
+      if (!buy.lists.length) html += '<div class="card">没有采购清单。</div>';
+      buy.lists.forEach(function (l) {
+        var todo = l.items.filter(function (i) { return statusOf(i) === '未买'; });
+        var done = l.items.filter(function (i) { return statusOf(i) !== '未买'; });
+        html += '<div class="card"><h2>' + dateLabel(l.date) + ' 采购清单 ' + (l.date === buy.today ? '<span class="tag">今天</span>' : '') + '</h2>' +
+          '<div class="muted">已处理 ' + done.length + ' / 共 ' + l.items.length + ' 样</div>';
+        if (!todo.length) html += '<div class="muted" style="padding:10px 0">🎉 全部处理好了</div>';
+        var gs = groups(buy, todo), at = -1;
+        gs.forEach(function (g, gi) { if (g.items.some(function (i) { return i.cat === '新鲜蔬菜'; })) at = gi; });
+        if (at < 0) at = gs.length - 1;
+        gs.forEach(function (g, gi) {
+          html += '<div class="shop-head">' + (g.shop === buy.warehouse ? '🏠 ' : g.shop ? '🏪 ' : '❓ ') + esc(g.shop || '还没定店家') + ' <span class="badge">' + g.items.length + '</span></div>';
+          g.items.forEach(function (i) {
+            var s = info(i);
+            html += '<div class="row" onclick="tick(\'' + esc(i.id) + '\',true)"><div class="box"></div><div class="txt">' + esc(i.name) + ' <b>' + esc(i.qty) + '</b> ' + esc(i.unit) +
+              (s || waiting[i.id] ? '<span class="sub">' + s + (waiting[i.id] ? (s ? ' · ' : '') + '<span class="wait">⏳ 等网络送出</span>' : '') + '</span>' : '') + '</div></div>';
+          });
+          if (gi === at) html += otherFresh(l);
+        });
+        if (!gs.length) html += otherFresh(l);
+        if (done.length) {
+          var open = !!doneOpen[l.date];
+          html += '<button class="btn plain" style="width:100%;font-size:17px" onclick="doneOpen[\'' + l.date + '\']=' + !open + ';drawOffline()">' +
+            (open ? '▲ 收起已完成' : '▼ 已完成（' + done.length + ' 样）') + '</button>';
+          if (open) done.forEach(function (i) {
+            var moved = statusOf(i) === '转待办';
+            html += '<div class="row done' + (moved ? ' moved' : '') + '"' + (moved ? '' : ' onclick="tick(\'' + esc(i.id) + '\',false)"') + '><div class="box">' + (moved ? '→' : '✓') + '</div>' +
+              '<div class="txt">' + esc(i.name) + ' <b>' + esc(i.qty) + '</b> ' + esc(i.unit) +
+              '<span class="sub">' + (moved ? '已转成任务' : '已买 · 按一下可以取消') + (waiting[i.id] ? ' · <span class="wait">⏳ 等网络送出</span>' : '') + '</span></div></div>';
+          });
+        }
+        html += '</div>';
+      });
+      html += '<div class="muted" style="text-align:center">没网络时只能看和打钩；改量、转任务要有网络。</div>';
+    }
+    html += '</div>';
+    $('ov').innerHTML = html;
+  }
+
+  function tick(id, done) {
+    var i = findItem(id);
+    if (!i) return;
+    if (done && i.link) {
+      var l = i.link;
+      $('dlgMsg').innerHTML = esc(i.name + ' 实际买到几 ' + i.unit + '？') + '<br><span class="muted">' +
+        esc('会加进仓库「' + l.to + '」（1 ' + i.unit + ' = ' + l.factor + ' ' + l.toUnit + '）') + '</span>';
+      $('dlgNum').value = i.qty;
+      $('dlg').style.display = 'flex';
+      $('dlgYes').onclick = function () {
+        var v = $('dlgNum').value.trim(), n = Number(v);
+        if (v === '' || isNaN(n) || n < 0) return;
+        $('dlg').style.display = 'none'; addTick(id, '已买', v); drawOffline();
+      };
+      $('dlgNo').onclick = function () { $('dlg').style.display = 'none'; };
+      return;
+    }
+    addTick(id, done ? '已买' : '未买');
+    drawOffline();
+  }
+
+  // ---------- 有没有网络 ----------
+  function net() {
+    if (navigator.onLine) { $('off').style.display = 'none'; return; }
+    if (pack()) showOffline(); else $('off').style.display = 'block';
+  }
+  // 网络回来：正在看离线清单就不跳走，只在后面重开工作台，让打的钩自动送出
+  window.addEventListener('online', function () {
+    if (!ovOpen) return location.reload();
+    $('app').src = $('app').src;
+  });
+  window.addEventListener('offline', net);
+  net();
+  // 网络很慢：15 秒还没打开工作台，问要不要先看离线的
+  setTimeout(function () { if (!alive && !ovOpen && navigator.onLine && pack()) $('slow').style.display = 'block'; }, 15000);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
